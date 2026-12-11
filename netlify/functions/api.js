@@ -33,6 +33,10 @@ const DEFAULT = {
     font: "elegante",
     currency: "€",
     footer: "",
+    cover: { on: false, type: "image", url: "", poster: "", height: "full", overlay: 50, cta: "Ver la carta" },
+    search: { mode: "auto" },
+    allergens: { on: false, note: "Si tienes alguna alergia o intolerancia, avisa al personal antes de pedir." },
+    labels: { p1: "Ración", p2: "Media" },
   },
   categories: [
     {
