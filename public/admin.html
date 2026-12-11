@@ -78,26 +78,33 @@ const upl=(l,p,k)=>`<button type="button" class="b" data-act="file" data-p="${p}
 const mv=(c,i)=>`<button class="b" data-act="mv" data-c="${c}"${i!==undefined?` data-i="${i}"`:''} data-d="-1" aria-label="Subir">↑</button><button class="b" data-act="mv" data-c="${c}"${i!==undefined?` data-i="${i}"`:''} data-d="1" aria-label="Bajar">↓</button>`;
 const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${v===k?' selected':''}>${n}</option>`).join('');
 
-const IMG=n=>`https://picsum.photos/seed/${n}/800/600`;
-const VID=['https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4','https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4'];
-const di=(name,price,description,img)=>({id:uid(),name,price,description,image:img?IMG(img):'',hidden:false,demo:true});
+const MK='https://assets.mixkit.co/videos/';
+const IMG=n=>`${MK}${n}/${n}-thumb-360-0.jpg`;
+const VID=n=>`${MK}${n}/${n}-360.mp4`;
+const DONUT='https://assets.mixkit.co/active_storage/video_items/100278/1722630629/100278-video-thumb-360-0.jpg';
+const di=(name,price,description,img)=>({id:uid(),name,price,description,image:img||'',hidden:false,demo:true});
 const demoCats=()=>[
- {id:'d'+uid(),demo:true,name:'Entrantes',description:'Para compartir en mesa',media:{type:'video',url:VID[0]},items:[
-  di('Croquetas caseras','9,50','Jamón ibérico y bechamel de la casa','d-croq'),
-  di('Ensalada de temporada','8,00','Brotes, queso fresco y vinagreta de miel','d-ens'),
-  di('Revuelto de setas','11,00','Huevo campero, setas y trufa','d-rev'),
+ {id:'d'+uid(),demo:true,name:'Entrantes',description:'Para compartir en mesa',media:{type:'video',url:VID(13258)},items:[
+  di('Ensalada de la casa','8,50','Lechugas frescas, crujiente de pan y vinagreta suave',IMG(52466)),
+  di('Revuelto de verduras','9,00','Verduras de temporada salteadas con huevo campero',IMG(15969)),
+  di('Croquetas caseras','9,50','Jamón ibérico y bechamel de la casa',''),
   di('Pan con tomate','3,00','','')]},
- {id:'d'+uid(),demo:true,name:'Carnes y pescados',description:'Producto de proximidad, cocinado a la brasa',media:{type:'image',url:IMG('d-brasa')},items:[
-  di('Chuletón de vaca madurada','34,00','Para dos personas, con patatas panadera','d-chu'),
-  di('Secreto ibérico','16,50','Con pimientos del piquillo','d-sec'),
-  di('Lubina a la sal','18,00','Con verduras salteadas','d-lub'),
+ {id:'d'+uid(),demo:true,name:'Carnes',description:'Producto de proximidad, cocinado a la brasa',media:{type:'video',url:VID(32457)},items:[
+  di('Estofado de ternera','14,50','Guiso tradicional a fuego lento',IMG(4672)),
+  di('Chuletas de cerdo','13,00','Con guarnición de patatas',IMG(2439)),
+  di('Hamburguesa de la casa','11,50','Pan artesano, carne de ternera y patatas',IMG(3552)),
   di('Plato del día','12,00','Consulta con el camarero','')]},
- {id:'d'+uid(),demo:true,name:'Postres',description:'Todos elaborados en casa',media:{type:'video',url:VID[1]},items:[
-  di('Tarta de queso','5,50','Horneada, con coulis de frutos rojos','d-tar'),
-  di('Torrija caramelizada','5,00','Con helado de vainilla','d-tor'),
-  di('Flan de huevo','4,00','','')]},
- {id:'d'+uid(),demo:true,name:'Bebidas',description:'',media:{type:'image',url:IMG('d-bar')},items:[
-  di('Caña','1,80','','d-can'),
+ {id:'d'+uid(),demo:true,name:'Pastas y pizzas',description:'Masa y pasta elaboradas a diario',media:{type:'image',url:IMG(16373)},items:[
+  di('Fettuccine al tenedor','10,50','Pasta fresca con salsa de la casa',IMG(2433)),
+  di('Lasaña con queso extra','11,00','Gratinada al horno',IMG(16373)),
+  di('Pizza de pepperoni','10,00','Mozzarella y pepperoni',IMG(44001))]},
+ {id:'d'+uid(),demo:true,name:'Postres',description:'Todos elaborados en casa',media:{type:'video',url:VID(18317)},items:[
+  di('Galletas con pepitas de chocolate','4,50','Recién horneadas',IMG(18317)),
+  di('Tortitas','5,00','Con sirope y fruta',IMG(15042)),
+  di('Donuts de chocolate','4,00','Glaseados, con frutos secos',DONUT),
+  di('Tarta de queso','5,50','Horneada, con coulis de frutos rojos','')]},
+ {id:'d'+uid(),demo:true,name:'Bebidas',description:'',media:{type:'image',url:IMG(4043)},items:[
+  di('Caña','1,80','',''),
   di('Vino de la casa (copa)','3,00','Tinto joven de La Mancha',''),
   di('Refrescos','2,20','',''),
   di('Café','1,40','','')]}
