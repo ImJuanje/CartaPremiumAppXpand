@@ -39,6 +39,24 @@ h4{font-size:13px;color:var(--mut);font-weight:600}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--tx);color:#fff;padding:10px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #2a6df4;outline-offset:2px}
+summary{display:flex;align-items:center;gap:8px}
+.grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:6px 8px;margin:-6px 0 -6px -8px;border-radius:6px;color:var(--mut);font-size:18px;line-height:1;flex:none}
+.grip:hover{background:var(--bg);color:var(--tx)}
+.sn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ih{display:flex;align-items:center;gap:8px}
+.ih b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ilist{display:grid;gap:10px}
+.dragging{position:relative;z-index:20;box-shadow:0 10px 28px rgba(0,0,0,.22);cursor:grabbing;background:#fff}
+.dcat details.card>*:not(summary){display:none}
+body.drag{user-select:none;-webkit-user-select:none;cursor:grabbing}
+.md{border:0;border-radius:14px;padding:22px;max-width:min(420px,92vw);width:100%;margin:auto;color:var(--tx);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.md::backdrop{background:rgba(0,0,0,.45)}
+.md form{display:grid;gap:12px}
+.md h3{font-size:17px}
+.md p{color:var(--mut);white-space:pre-line}
+.md .bar{justify-content:flex-end;margin-top:4px}
+.dngb{background:#b3261e;color:#fff;border-color:#b3261e}
+.grip:focus-visible,.md button:focus-visible{outline:2px solid #2a6df4;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -52,6 +70,7 @@ let D,tab='a',tok=sessionStorage.t,dirty=false;const open=new Set();
 const api=(p,o={})=>fetch('/api/'+p,{...o,headers:{...(o.headers||{}),authorization:'Bearer '+tok}});
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)};
 const mark=()=>{dirty=true;const s=$('#sv');if(s)s.disabled=false};
+const fix=d=>{d.categories.forEach(k=>{k.id??=uid();k.media??={type:'',url:''};k.items??=[];k.items.forEach(i=>{i.id??=uid()})});return d};
 const setP=(p,v)=>{const k=p.split('.');let o=D;k.slice(0,-1).forEach(x=>o=o[x]);o[k.at(-1)]=v};
 
 function showLogin(){
@@ -68,14 +87,13 @@ async function start(){
   if(!tok)return showLogin();
   if(!D){
     D=await (await fetch('/api/menu')).json();
-    D.categories.forEach(k=>{k.media??={type:'',url:''};k.items??=[]});
+    fix(D);
   }
   render();
 }
 
 const fld=(l,p,v,t='text')=>`<label>${l}${t==='area'?`<textarea data-p="${p}" rows="2">${esc(v)}</textarea>`:`<input type="${t}" data-p="${p}" value="${esc(v)}">`}</label>`;
 const upl=(l,p,k)=>`<button type="button" class="b" data-act="file" data-p="${p}" data-k="${k}">${l}</button>`;
-const mv=(c,i)=>`<button class="b" data-act="mv" data-c="${c}"${i!==undefined?` data-i="${i}"`:''} data-d="-1" aria-label="Subir">↑</button><button class="b" data-act="mv" data-c="${c}"${i!==undefined?` data-i="${i}"`:''} data-d="1" aria-label="Bajar">↓</button>`;
 const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${v===k?' selected':''}>${n}</option>`).join('');
 
 const MK='https://assets.mixkit.co/videos/';
@@ -121,21 +139,22 @@ ${fld('Frase bajo el nombre','config.tagline',c.tagline)}
 ${fld('Símbolo de moneda','config.currency',c.currency)}
 ${fld('Pie de la carta (dirección, horario, alérgenos…)','config.footer',c.footer,'area')}</div>`};
 
-const item=(ci,ii,i)=>{const p=`categories.${ci}.items.${ii}.`;return `<div class="item">
+const item=(ci,ii,i)=>{const p=`categories.${ci}.items.${ii}.`;return `<div class="item" data-iid="${i.id}">
+<div class="ih"><span class="grip" data-drag="item" data-gid="${i.id}" role="button" tabindex="0" aria-label="Reordenar plato: arrastra, o usa las flechas arriba y abajo">⠿</span><b>${esc(i.name||'Plato sin nombre')}</b><button class="b dng" data-act="del" data-c="${ci}" data-i="${ii}">Eliminar</button></div>
 <div class="r3">${fld('Nombre',p+'name',i.name)}${fld('Precio',p+'price',i.price)}<label class="ck"><input type="checkbox" data-p="${p}hidden"${i.hidden?' checked':''}> Ocultar en la carta</label></div>
 ${fld('Descripción',p+'description',i.description,'area')}
 <div class="r2">${fld('Imagen del plato (URL)',p+'image',i.image)}${upl('Subir imagen',p+'image','image')}</div>
-<div class="bar">${mv(ci,ii)}<button class="b dng" data-act="del" data-c="${ci}" data-i="${ii}">Eliminar plato</button></div></div>`};
+</div>`};
 
 const carta=()=>D.categories.map((k,ci)=>`<details class="card" data-id="${k.id}"${open.has(k.id)?' open':''}>
-<summary>${esc(k.name||'Categoría sin nombre')}<small>${k.items.length} platos</small></summary>
+<summary><span class="grip" data-drag="cat" data-gid="${k.id}" role="button" tabindex="0" aria-label="Reordenar categoría: arrastra, o usa las flechas arriba y abajo">⠿</span><span class="sn">${esc(k.name||'Categoría sin nombre')}</span><small>${k.items.length} platos</small></summary>
 ${fld('Nombre de la categoría',`categories.${ci}.name`,k.name)}
 ${fld('Descripción (opcional)',`categories.${ci}.description`,k.description,'area')}
 <div class="r3"><label>Cabecera<select data-p="categories.${ci}.media.type">${opts([['','Ninguna'],['image','Imagen'],['video','Vídeo']],k.media.type)}</select></label>
 ${fld('URL de la imagen o vídeo',`categories.${ci}.media.url`,k.media.url)}${upl('Subir archivo',`categories.${ci}.media.url`,'media')}</div>
 <h4>Platos y artículos</h4>
-${k.items.map((i,ii)=>item(ci,ii,i)).join('')}
-<div class="bar"><button class="b" data-act="add-item" data-c="${ci}">+ Añadir plato</button><button class="b" data-act="mv" data-c="${ci}" data-d="-1">↑ Categoría</button><button class="b" data-act="mv" data-c="${ci}" data-d="1">↓ Categoría</button><button class="b dng" data-act="del" data-c="${ci}">Eliminar categoría</button></div>
+<div class="ilist" data-ci="${ci}">${k.items.map((i,ii)=>item(ci,ii,i)).join('')}</div>
+<div class="bar"><button class="b" data-act="add-item" data-c="${ci}">+ Añadir plato</button><button class="b dng" data-act="del" data-c="${ci}">Eliminar categoría</button></div>
 </details>`).join('');
 
 function render(){
@@ -146,7 +165,82 @@ function render(){
 
 app.addEventListener('input',e=>{const p=e.target.dataset.p;if(!p)return;setP(p,e.target.type==='checkbox'?e.target.checked:e.target.value);mark()});
 app.addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.id;if(id)e.target.open?open.add(id):open.delete(id)},true);
-app.addEventListener('click',e=>{
+const dlg=document.createElement('dialog');dlg.className='md';document.body.append(dlg);
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close('no')});
+function ask(msg,{title='Confirmar',ok='Aceptar',danger=false}={}){
+  return new Promise(res=>{
+    dlg.innerHTML=`<form method="dialog"><h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="bar"><button class="b" value="no">Cancelar</button><button class="b ${danger?'dngb':'pri'}" value="ok" autofocus>${esc(ok)}</button></div></form>`;
+    dlg.returnValue='';
+    dlg.onclose=()=>res(dlg.returnValue==='ok');
+    dlg.showModal();
+  });
+}
+
+app.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');
+  if(!g||(e.pointerType==='mouse'&&e.button!==0))return;
+  e.preventDefault();
+  const isCat=g.dataset.drag==='cat',sel=isCat?'details.card':'.item';
+  const el=g.closest(sel),box=el.parentNode;
+  const sibs=()=>[...box.children].filter(x=>x.matches(sel));
+  const idOf=x=>x.dataset.id||x.dataset.iid;
+  const orig=sibs().map(idOf).join();
+  const rel=e.clientY-g.getBoundingClientRect().top;
+  try{app.setPointerCapture(e.pointerId)}catch{}
+  document.body.classList.add('drag');
+  if(isCat)app.classList.add('dcat');
+  el.classList.add('dragging');
+  let lastY=e.clientY,sy0=scrollY,raf=0;
+  let anchor=lastY-(lastY-rel-g.getBoundingClientRect().top);
+  const upd=()=>{
+    el.style.transform=`translateY(${lastY-anchor+scrollY-sy0}px)`;
+    const r=el.getBoundingClientRect(),c=r.top+r.height/2;
+    for(const s of sibs()){
+      if(s===el)continue;
+      const q=s.getBoundingClientRect(),m=q.top+q.height/2;
+      const after=!!(el.compareDocumentPosition(s)&Node.DOCUMENT_POSITION_FOLLOWING);
+      if((after&&c>m)||(!after&&c<m)){
+        const before=el.getBoundingClientRect().top;
+        after?s.after(el):s.before(el);
+        anchor+=el.getBoundingClientRect().top-before;
+        el.style.transform=`translateY(${lastY-anchor+scrollY-sy0}px)`;
+        break;
+      }
+    }
+  };
+  const tick=()=>{
+    if(lastY<70)scrollBy(0,-14);else if(lastY>innerHeight-70)scrollBy(0,14);
+    upd();raf=requestAnimationFrame(tick);
+  };
+  const move=ev=>{lastY=ev.clientY};
+  const end=()=>{
+    cancelAnimationFrame(raf);
+    removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+    document.body.classList.remove('drag');app.classList.remove('dcat');
+    el.classList.remove('dragging');el.style.transform='';
+    const ids=sibs().map(idOf);
+    if(ids.join()===orig)return;
+    if(isCat){const m=new Map(D.categories.map(k=>[k.id,k]));D.categories=ids.map(id=>m.get(id)).filter(Boolean)}
+    else{const k=D.categories[+box.dataset.ci],m=new Map(k.items.map(i=>[i.id,i]));k.items=ids.map(id=>m.get(id)).filter(Boolean)}
+    mark();render();
+  };
+  addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  raf=requestAnimationFrame(tick);
+});
+app.addEventListener('keydown',e=>{
+  const g=e.target.closest&&e.target.closest('.grip');
+  if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
+  e.preventDefault();
+  const id=g.dataset.gid,d=e.key==='ArrowUp'?-1:1;
+  const a=g.dataset.drag==='item'?D.categories.find(k=>k.items.some(i=>i.id===id)).items:D.categories;
+  const x=a.findIndex(o=>o.id===id),j=x+d;
+  if(j<0||j>=a.length)return;
+  [a[x],a[j]]=[a[j],a[x]];mark();render();
+  const f=$(`.grip[data-gid="${id}"]`);if(f)f.focus();
+});
+app.addEventListener('click',e=>{if(e.target.closest('.grip')){e.preventDefault();e.stopPropagation()}},true);
+
+app.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const{act,c,i,d,p,k,t}=b.dataset,C=D&&D.categories,ci=+c,ii=+i;
   if(act==='tab'){tab=t;return render()}
@@ -154,17 +248,19 @@ app.addEventListener('click',e=>{
   if(act==='file')return pick(p,k);
   if(act==='exp')return exportar();
   if(act==='cruce'){
-    if(!confirm('Esto reemplaza la carta que ves ahora en el panel por la de El Cruce. No se guarda hasta que pulses «Guardar cambios». ¿Continuar?'))return;
-    D=JSON.parse(JSON.stringify(CRUCE));tab='c';mark();render();return toast('Carta de El Cruce cargada. Pulsa Guardar cambios.');
+    if(!await ask('Esto reemplaza la carta que ves ahora en el panel por la de El Cruce.\nNo se guarda hasta que pulses «Guardar cambios».',{title:'Cargar carta de El Cruce',ok:'Cargar carta'}))return;
+    D=fix(JSON.parse(JSON.stringify(CRUCE)));tab='c';mark();render();return toast('Carta de El Cruce cargada. Pulsa Guardar cambios.');
   }
   if(act==='imp')return importar();
-  if(act==='out'){delete sessionStorage.t;tok=null;return showLogin()}
+  if(act==='out'){
+    if(dirty&&!await ask('Tienes cambios sin guardar. Si sales ahora, se perderán.',{title:'Cambios sin guardar',ok:'Salir sin guardar',danger:true}))return;
+    delete sessionStorage.t;tok=null;D=null;dirty=false;return showLogin();
+  }
   if(act==='add-cat'){const n={id:uid(),name:'Nueva categoría',description:'',media:{type:'',url:''},items:[]};C.push(n);open.add(n.id)}
   else if(act==='demo-add'){if(C.some(k=>k.demo))return toast('Los datos de prueba ya están cargados');C.push(...demoCats());tab='c'}
-  else if(act==='demo-del'){if(!C.some(k=>k.demo))return toast('No hay datos de prueba');if(!confirm('¿Quitar las categorías de prueba?'))return;D.categories=C.filter(k=>!k.demo)}
+  else if(act==='demo-del'){if(!C.some(k=>k.demo))return toast('No hay datos de prueba');if(!await ask('Se borrarán las categorías de prueba. Lo que hayas creado tú no se toca.',{title:'Quitar datos de prueba',ok:'Quitar',danger:true}))return;D.categories=C.filter(k=>!k.demo)}
   else if(act==='add-item'){C[ci].items.push({id:uid(),name:'Nuevo plato',price:'',description:'',image:'',hidden:false});open.add(C[ci].id)}
-  else if(act==='del'){if(!confirm('¿Eliminar? Esta acción no se puede deshacer.'))return;i!==undefined?C[ci].items.splice(ii,1):C.splice(ci,1)}
-  else if(act==='mv'){const a=i!==undefined?C[ci].items:C,x=i!==undefined?ii:ci,j=x+ +d;if(j<0||j>=a.length)return;[a[x],a[j]]=[a[j],a[x]]}
+  else if(act==='del'){if(!await ask(i!==undefined?'Se eliminará este plato. Esta acción no se puede deshacer.':'Se eliminará la categoría con todos sus platos. Esta acción no se puede deshacer.',{title:i!==undefined?'Eliminar plato':'Eliminar categoría',ok:'Eliminar',danger:true}))return;i!==undefined?C[ci].items.splice(ii,1):C.splice(ci,1)}
   mark();render();
 });
 
@@ -202,9 +298,8 @@ function importar(){
     const file=f.files[0];if(!file)return;
     let j;try{j=JSON.parse(await file.text())}catch{return toast('El archivo no es un JSON válido')}
     if(!j||!j.config||!Array.isArray(j.categories))return toast('El JSON no tiene el formato de la carta');
-    if(!confirm('Esto reemplaza la carta que ves ahora en el panel. No se guarda hasta que pulses «Guardar cambios». ¿Continuar?'))return;
-    j.categories.forEach(k=>{k.media??={type:'',url:''};k.items??=[]});
-    D=j;tab='c';mark();render();toast('Carta importada. Revisa y pulsa Guardar cambios.');
+    if(!await ask('Esto reemplaza la carta que ves ahora en el panel.\nNo se guarda hasta que pulses «Guardar cambios».',{title:'Importar carta',ok:'Importar'}))return;
+    D=fix(j);tab='c';mark();render();toast('Carta importada. Revisa y pulsa Guardar cambios.');
   };
   f.click();
 }
