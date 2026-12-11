@@ -18,15 +18,15 @@ h1{font:500 clamp(2.3rem,8vw,3.8rem)/1.05 var(--hf);letter-spacing:.01em}
 .tag{color:var(--mut);margin-top:10px;font-weight:300}
 nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-block:1px solid var(--ln);padding-top:env(safe-area-inset-top)}
 nav div{position:relative;display:flex;gap:6px;overflow-x:auto;padding:0 16px;max-width:860px;margin:auto;scrollbar-width:none}
-nav a{flex:none;padding:14px 12px;color:var(--mut);text-decoration:none;font-size:.95rem;border-bottom:2px solid transparent}
-nav a.on{color:var(--tx);border-color:var(--ac)}
+nav a{flex:none;margin:9px 0;padding:8px 16px;color:var(--mut);text-decoration:none;font-size:.95rem;border:1px solid transparent;border-radius:999px;transition:background .2s,color .2s}
+nav a.on{color:var(--tx);border-color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,var(--bg))}
 main{max-width:860px;margin:auto;padding:0 20px 40px}
 .cat{padding-top:46px;scroll-margin-top:56px}
-.ban{width:100%;aspect-ratio:16/7;object-fit:cover;display:block;border-radius:4px;margin-bottom:22px;background:var(--ln)}
+.ban{width:100%;aspect-ratio:16/7;object-fit:cover;display:block;border-radius:22px;margin-bottom:22px;background:var(--ln)}
 h2{font:500 clamp(1.8rem,5.5vw,2.5rem)/1.1 var(--hf)}
 .cd{color:var(--mut);margin-top:6px;max-width:60ch;font-weight:300}
-.items{list-style:none;padding:0;margin-top:18px}
-.it{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;padding:15px 0;border-top:1px solid var(--ln)}
+.items{list-style:none;padding:0;margin-top:18px;display:grid;gap:10px}
+.it{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;padding:14px 16px;border:1px solid var(--ln);border-radius:18px;background:color-mix(in srgb,var(--tx) 4%,var(--bg))}
 .it.has{cursor:pointer}
 .tx{flex:1;min-width:0}
 .row{display:flex;align-items:baseline;gap:8px}
@@ -34,9 +34,9 @@ h2{font:500 clamp(1.8rem,5.5vw,2.5rem)/1.1 var(--hf)}
 .dots{flex:1;border-bottom:1px dotted var(--ln);transform:translateY(-4px);min-width:12px}
 .pr{color:var(--ac);font-weight:500;white-space:nowrap;margin-left:auto}
 .ds{color:var(--mut);font-size:.93rem;margin-top:3px;max-width:52ch;font-weight:300}
-.th{width:92px;height:92px;object-fit:cover;border-radius:3px;flex:none}
+.th{width:92px;height:92px;object-fit:cover;border-radius:14px;flex:none}
 footer{text-align:center;color:var(--mut);padding:32px 24px calc(40px + env(safe-area-inset-bottom));border-top:1px solid var(--ln);white-space:pre-line;font-size:.9rem}
-.lb{border:0;padding:0;max-width:min(520px,92vw);width:100%;margin:auto;background:var(--bg);color:var(--tx);border-radius:6px;overflow:hidden}
+.lb{border:0;padding:0;max-width:min(520px,92vw);width:100%;margin:auto;background:var(--bg);color:var(--tx);border-radius:26px;overflow:hidden}
 .lb::backdrop{background:rgba(0,0,0,.72)}
 .lb img{width:100%;max-height:60vh;object-fit:cover;display:block}
 .lt{padding:18px 20px 22px}
@@ -82,12 +82,14 @@ function build(D){
     dlg.showModal();
   };
 
+  const vids=[];
   const banner=m=>{
     if(!m||!m.url)return null;
     if(m.type==='video'){
-      const v=h('video',{src:m.url,loop:'',playsinline:'',preload:'metadata',class:'ban'});
-      v.muted=true;
-      if(matchMedia('(prefers-reduced-motion:reduce)').matches)v.controls=true;else v.autoplay=true;
+      const v=h('video',{src:m.url,loop:'',muted:'',playsinline:'','webkit-playsinline':'',preload:'auto',class:'ban'});
+      v.muted=true;v.defaultMuted=true;
+      v.onclick=()=>v.paused?v.play().catch(()=>{}):v.pause();
+      if(matchMedia('(prefers-reduced-motion:reduce)').matches)v.controls=true;else vids.push(v);
       return v;
     }
     return h('img',{class:'ban',src:m.url,alt:'',loading:'lazy'});
@@ -113,6 +115,12 @@ function build(D){
     h('main',{},...secs),
     c.footer&&h('footer',{},c.footer),
     dlg);
+
+  const vio=new IntersectionObserver(es=>es.forEach(e=>{
+    const v=e.target;
+    if(e.isIntersecting){const p=v.play();if(p)p.catch(()=>{v.controls=true})}else v.pause();
+  }),{threshold:.25});
+  vids.forEach(v=>vio.observe(v));
 
   const io=new IntersectionObserver(es=>es.forEach(e=>{
     if(!e.isIntersecting)return;
