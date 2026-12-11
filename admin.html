@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel de la carta</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--tx:#1d1b18;--mut:#6b665e;--ln:#ddd9d0;--ac:#1d1b18}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:400 15px/1.45 system-ui,-apple-system,sans-serif}
+.hd{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--ln)}
+.hd b{flex:1}
+.hd a{color:var(--mut)}
+.tabs{display:flex;gap:4px;padding:12px 16px 0;max-width:760px;margin:auto}
+.tabs button{border:0;background:none;padding:10px 14px;font:inherit;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent}
+.tabs .on{color:var(--tx);border-color:var(--tx);font-weight:600}
+main{max-width:760px;margin:auto;padding:14px 16px 90px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:16px;display:grid;gap:12px}
+summary{cursor:pointer;font-weight:600}
+summary small{color:var(--mut);font-weight:400;margin-left:8px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+input,textarea,select{font:inherit;color:var(--tx);padding:8px 10px;border:1px solid var(--ln);border-radius:6px;background:#fff;width:100%}
+input[type=color]{padding:2px;height:38px}
+.ck{display:flex;align-items:center;gap:8px;align-self:end;padding-bottom:8px}
+.ck input{width:auto}
+.r2{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.r3{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+.item{border:1px solid var(--ln);border-radius:6px;padding:12px;display:grid;gap:10px}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+.b{font:inherit;padding:8px 12px;border:1px solid var(--ln);border-radius:6px;background:#fff;cursor:pointer}
+.b:hover{border-color:var(--tx)}
+.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+.pri:disabled{opacity:.4;cursor:default}
+.dng{color:#b3261e}
+h4{font-size:13px;color:var(--mut);font-weight:600}
+.login{max-width:340px;margin:18vh auto;padding:0 16px;display:grid;gap:12px}
+#err{color:#b3261e;min-height:1.2em}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--tx);color:#fff;padding:10px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #2a6df4;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+let D,tab='a',tok=sessionStorage.t,dirty=false;const open=new Set();
+const api=(p,o={})=>fetch('/api/'+p,{...o,headers:{...(o.headers||{}),authorization:'Bearer '+tok}});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)};
+const mark=()=>{dirty=true;const s=$('#sv');if(s)s.disabled=false};
+const setP=(p,v)=>{const k=p.split('.');let o=D;k.slice(0,-1).forEach(x=>o=o[x]);o[k.at(-1)]=v};
+
+function showLogin(){
+  app.innerHTML=`<form class="login" id="lf"><h2>Panel de la carta</h2><label>Contraseña<input id="pw" type="password" autocomplete="current-password" autofocus></label><div id="err"></div><button class="b pri">Entrar</button></form>`;
+  $('#lf').onsubmit=async e=>{
+    e.preventDefault();
+    const r=await fetch('/api/login',{method:'POST',body:JSON.stringify({password:$('#pw').value})});
+    const j=await r.json().catch(()=>({error:'Error de conexión'}));
+    if(!r.ok)return $('#err').textContent=j.error;
+    tok=sessionStorage.t=j.token;start();
+  };
+}
+async function start(){
+  if(!tok)return showLogin();
+  if(!D){
+    D=await (await fetch('/api/menu')).json();
+    D.categories.forEach(k=>{k.media??={type:'',url:''};k.items??=[]});
+  }
+  render();
+}
+
+const fld=(l,p,v,t='text')=>`<label>${l}${t==='area'?`<textarea data-p="${p}" rows="2">${esc(v)}</textarea>`:`<input type="${t}" data-p="${p}" value="${esc(v)}">`}</label>`;
+const upl=(l,p,k)=>`<button type="button" class="b" data-act="file" data-p="${p}" data-k="${k}">${l}</button>`;
+const mv=(c,i)=>`<button class="b" data-act="mv" data-c="${c}"${i!==undefined?` data-i="${i}"`:''} data-d="-1" aria-label="Subir">↑</button><button class="b" data-act="mv" data-c="${c}"${i!==undefined?` data-i="${i}"`:''} data-d="1" aria-label="Bajar">↓</button>`;
+const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${v===k?' selected':''}>${n}</option>`).join('');
+
+const ajustes=()=>{const c=D.config;return `<div class="card">
+${fld('Nombre del restaurante','config.name',c.name)}
+${fld('Frase bajo el nombre','config.tagline',c.tagline)}
+<div class="r2">${fld('Logo / icono (URL)','config.logo',c.logo)}${upl('Subir logo','config.logo','logo')}</div>
+<div class="r3">${fld('Color de fondo','config.bg',c.bg,'color')}${fld('Color del texto','config.tx',c.tx,'color')}${fld('Color de acento (precios y detalles)','config.ac',c.ac,'color')}</div>
+<label>Tipografía<select data-p="config.font">${opts([['elegante','Elegante'],['clasica','Clásica'],['moderna','Moderna']],c.font)}</select></label>
+${fld('Símbolo de moneda','config.currency',c.currency)}
+${fld('Pie de la carta (dirección, horario, alérgenos…)','config.footer',c.footer,'area')}</div>`};
+
+const item=(ci,ii,i)=>{const p=`categories.${ci}.items.${ii}.`;return `<div class="item">
+<div class="r3">${fld('Nombre',p+'name',i.name)}${fld('Precio',p+'price',i.price)}<label class="ck"><input type="checkbox" data-p="${p}hidden"${i.hidden?' checked':''}> Ocultar en la carta</label></div>
+${fld('Descripción',p+'description',i.description,'area')}
+<div class="r2">${fld('Imagen del plato (URL)',p+'image',i.image)}${upl('Subir imagen',p+'image','image')}</div>
+<div class="bar">${mv(ci,ii)}<button class="b dng" data-act="del" data-c="${ci}" data-i="${ii}">Eliminar plato</button></div></div>`};
+
+const carta=()=>D.categories.map((k,ci)=>`<details class="card" data-id="${k.id}"${open.has(k.id)?' open':''}>
+<summary>${esc(k.name||'Categoría sin nombre')}<small>${k.items.length} platos</small></summary>
+${fld('Nombre de la categoría',`categories.${ci}.name`,k.name)}
+${fld('Descripción (opcional)',`categories.${ci}.description`,k.description,'area')}
+<div class="r3"><label>Cabecera<select data-p="categories.${ci}.media.type">${opts([['','Ninguna'],['image','Imagen'],['video','Vídeo']],k.media.type)}</select></label>
+${fld('URL de la imagen o vídeo',`categories.${ci}.media.url`,k.media.url)}${upl('Subir archivo',`categories.${ci}.media.url`,'media')}</div>
+<h4>Platos y artículos</h4>
+${k.items.map((i,ii)=>item(ci,ii,i)).join('')}
+<div class="bar"><button class="b" data-act="add-item" data-c="${ci}">+ Añadir plato</button><button class="b" data-act="mv" data-c="${ci}" data-d="-1">↑ Categoría</button><button class="b" data-act="mv" data-c="${ci}" data-d="1">↓ Categoría</button><button class="b dng" data-act="del" data-c="${ci}">Eliminar categoría</button></div>
+</details>`).join('');
+
+function render(){
+  app.innerHTML=`<header class="hd"><b>Panel de la carta</b><a href="/" target="_blank">Ver carta</a><button class="b pri" id="sv" data-act="save"${dirty?'':' disabled'}>Guardar cambios</button><button class="b" data-act="out">Salir</button></header>
+<nav class="tabs"><button data-act="tab" data-t="a" class="${tab==='a'?'on':''}">Ajustes</button><button data-act="tab" data-t="c" class="${tab==='c'?'on':''}">Carta</button></nav>
+<main>${tab==='a'?ajustes():carta()+'<button class="b" data-act="add-cat">+ Añadir categoría</button>'}</main>`;
+}
+
+app.addEventListener('input',e=>{const p=e.target.dataset.p;if(!p)return;setP(p,e.target.type==='checkbox'?e.target.checked:e.target.value);mark()});
+app.addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.id;if(id)e.target.open?open.add(id):open.delete(id)},true);
+app.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const{act,c,i,d,p,k,t}=b.dataset,C=D&&D.categories,ci=+c,ii=+i;
+  if(act==='tab'){tab=t;return render()}
+  if(act==='save')return save();
+  if(act==='file')return pick(p,k);
+  if(act==='out'){delete sessionStorage.t;tok=null;return showLogin()}
+  if(act==='add-cat'){const n={id:uid(),name:'Nueva categoría',description:'',media:{type:'',url:''},items:[]};C.push(n);open.add(n.id)}
+  else if(act==='add-item'){C[ci].items.push({id:uid(),name:'Nuevo plato',price:'',description:'',image:'',hidden:false});open.add(C[ci].id)}
+  else if(act==='del'){if(!confirm('¿Eliminar? Esta acción no se puede deshacer.'))return;i!==undefined?C[ci].items.splice(ii,1):C.splice(ci,1)}
+  else if(act==='mv'){const a=i!==undefined?C[ci].items:C,x=i!==undefined?ii:ci,j=x+ +d;if(j<0||j>=a.length)return;[a[x],a[j]]=[a[j],a[x]]}
+  mark();render();
+});
+
+const shrink=(file,max,type)=>new Promise(res=>{
+  const im=new Image();
+  im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);cv.toBlob(res,type,.82)};
+  im.src=URL.createObjectURL(file);
+});
+function pick(p,k){
+  const f=document.createElement('input');f.type='file';f.accept=k==='media'?'image/*,video/*':'image/*';
+  f.onchange=async()=>{
+    const file=f.files[0];if(!file)return;
+    let blob=file;const ty=file.type;
+    if(ty.startsWith('image/')&&ty!=='image/svg+xml'&&ty!=='image/gif')blob=await shrink(file,k==='logo'?512:1600,k==='logo'?'image/png':'image/jpeg');
+    if(blob.size>5.2e6)return toast('Pesa más de 5 MB. Comprímelo o pega una URL.');
+    toast('Subiendo…');
+    const r=await api('media',{method:'POST',headers:{'content-type':blob.type||ty},body:blob});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401){toast('Sesión caducada');return showLogin()}
+    if(!r.ok)return toast(j.error||'No se pudo subir');
+    setP(p,j.url);
+    if(k==='media')setP(p.replace(/url$/,'type'),ty.startsWith('video/')?'video':'image');
+    mark();render();toast('Archivo subido. Recuerda guardar.');
+  };
+  f.click();
+}
+async function save(){
+  const r=await api('menu',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(D)});
+  if(r.status===401){toast('Sesión caducada. Entra de nuevo.');return showLogin()}
+  if(!r.ok)return toast('No se pudo guardar');
+  dirty=false;$('#sv').disabled=true;toast('Cambios guardados');
+}
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+start();
+</script>
+</body>
+</html>
