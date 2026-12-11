@@ -78,6 +78,31 @@ const upl=(l,p,k)=>`<button type="button" class="b" data-act="file" data-p="${p}
 const mv=(c,i)=>`<button class="b" data-act="mv" data-c="${c}"${i!==undefined?` data-i="${i}"`:''} data-d="-1" aria-label="Subir">↑</button><button class="b" data-act="mv" data-c="${c}"${i!==undefined?` data-i="${i}"`:''} data-d="1" aria-label="Bajar">↓</button>`;
 const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${v===k?' selected':''}>${n}</option>`).join('');
 
+const IMG=n=>`https://picsum.photos/seed/${n}/800/600`;
+const VID=['https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4','https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4'];
+const di=(name,price,description,img)=>({id:uid(),name,price,description,image:img?IMG(img):'',hidden:false,demo:true});
+const demoCats=()=>[
+ {id:'d'+uid(),demo:true,name:'Entrantes',description:'Para compartir en mesa',media:{type:'video',url:VID[0]},items:[
+  di('Croquetas caseras','9,50','Jamón ibérico y bechamel de la casa','d-croq'),
+  di('Ensalada de temporada','8,00','Brotes, queso fresco y vinagreta de miel','d-ens'),
+  di('Revuelto de setas','11,00','Huevo campero, setas y trufa','d-rev'),
+  di('Pan con tomate','3,00','','')]},
+ {id:'d'+uid(),demo:true,name:'Carnes y pescados',description:'Producto de proximidad, cocinado a la brasa',media:{type:'image',url:IMG('d-brasa')},items:[
+  di('Chuletón de vaca madurada','34,00','Para dos personas, con patatas panadera','d-chu'),
+  di('Secreto ibérico','16,50','Con pimientos del piquillo','d-sec'),
+  di('Lubina a la sal','18,00','Con verduras salteadas','d-lub'),
+  di('Plato del día','12,00','Consulta con el camarero','')]},
+ {id:'d'+uid(),demo:true,name:'Postres',description:'Todos elaborados en casa',media:{type:'video',url:VID[1]},items:[
+  di('Tarta de queso','5,50','Horneada, con coulis de frutos rojos','d-tar'),
+  di('Torrija caramelizada','5,00','Con helado de vainilla','d-tor'),
+  di('Flan de huevo','4,00','','')]},
+ {id:'d'+uid(),demo:true,name:'Bebidas',description:'',media:{type:'image',url:IMG('d-bar')},items:[
+  di('Caña','1,80','','d-can'),
+  di('Vino de la casa (copa)','3,00','Tinto joven de La Mancha',''),
+  di('Refrescos','2,20','',''),
+  di('Café','1,40','','')]}
+];
+
 const ajustes=()=>{const c=D.config;return `<div class="card">
 ${fld('Nombre del restaurante','config.name',c.name)}
 ${fld('Frase bajo el nombre','config.tagline',c.tagline)}
@@ -107,7 +132,7 @@ ${k.items.map((i,ii)=>item(ci,ii,i)).join('')}
 function render(){
   app.innerHTML=`<header class="hd"><b>Panel de la carta</b><a href="/" target="_blank">Ver carta</a><button class="b pri" id="sv" data-act="save"${dirty?'':' disabled'}>Guardar cambios</button><button class="b" data-act="out">Salir</button></header>
 <nav class="tabs"><button data-act="tab" data-t="a" class="${tab==='a'?'on':''}">Ajustes</button><button data-act="tab" data-t="c" class="${tab==='c'?'on':''}">Carta</button></nav>
-<main>${tab==='a'?ajustes():carta()+'<button class="b" data-act="add-cat">+ Añadir categoría</button>'}</main>`;
+<main>${tab==='a'?ajustes():carta()+'<div class="bar"><button class="b" data-act="add-cat">+ Añadir categoría</button><button class="b" data-act="demo-add">Cargar datos de prueba</button><button class="b dng" data-act="demo-del">Quitar datos de prueba</button></div>'}</main>`;
 }
 
 app.addEventListener('input',e=>{const p=e.target.dataset.p;if(!p)return;setP(p,e.target.type==='checkbox'?e.target.checked:e.target.value);mark()});
@@ -120,6 +145,8 @@ app.addEventListener('click',e=>{
   if(act==='file')return pick(p,k);
   if(act==='out'){delete sessionStorage.t;tok=null;return showLogin()}
   if(act==='add-cat'){const n={id:uid(),name:'Nueva categoría',description:'',media:{type:'',url:''},items:[]};C.push(n);open.add(n.id)}
+  else if(act==='demo-add'){if(C.some(k=>k.demo))return toast('Los datos de prueba ya están cargados');C.push(...demoCats());tab='c'}
+  else if(act==='demo-del'){if(!C.some(k=>k.demo))return toast('No hay datos de prueba');if(!confirm('¿Quitar las categorías de prueba?'))return;D.categories=C.filter(k=>!k.demo)}
   else if(act==='add-item'){C[ci].items.push({id:uid(),name:'Nuevo plato',price:'',description:'',image:'',hidden:false});open.add(C[ci].id)}
   else if(act==='del'){if(!confirm('¿Eliminar? Esta acción no se puede deshacer.'))return;i!==undefined?C[ci].items.splice(ii,1):C.splice(ci,1)}
   else if(act==='mv'){const a=i!==undefined?C[ci].items:C,x=i!==undefined?ii:ci,j=x+ +d;if(j<0||j>=a.length)return;[a[x],a[j]]=[a[j],a[x]]}
